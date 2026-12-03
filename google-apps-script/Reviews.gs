@@ -8,6 +8,10 @@
  * Drive folder called "Website review photos". A review only appears on the
  * website once you tick its "Approved" box.
  *
+ * Messages from the website's "Contact us" chat are emailed to CONTACT_TO
+ * (just press Reply in Gmail to answer the customer) and logged in the
+ * "Messages" tab.
+ *
  * Only the website's server (Vercel) talks to this script, using a secret
  * key, so people can't add or read reviews by going around the website.
  */
@@ -17,10 +21,17 @@ var FOLDER_NAME = 'Website review photos';
 var HEADERS     = ['Submitted', 'Product ID', 'Product', 'Name', 'Rating', 'Review', 'Photos', 'Approved'];
 var COL = { submitted: 0, productId: 1, product: 2, name: 3, rating: 4, text: 5, photos: 6, approved: 7 };
 
+// Where "Contact us" messages are emailed.
+var CONTACT_TO       = 'bestpathonly@gmail.com';
+var MESSAGES_SHEET   = 'Messages';
+var MESSAGES_HEADERS = ['Received', 'Name', 'Email', 'Message', 'Page', 'Replied'];
+
 /** Run this once from the Apps Script editor (select "setup" → Run). */
 function setup() {
   getSheet_();
+  getMessagesSheet_();
   getFolder_();
+  MailApp.getRemainingDailyQuota(); // asks Google for permission to send email
   var props = PropertiesService.getScriptProperties();
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid());
   Logger.log('Copy this into Vercel as REVIEWS_SECRET:  ' + props.getProperty('SECRET'));
@@ -53,6 +64,7 @@ function doPost(e) {
   var body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ error: 'bad request' }); }
   if (!checkSecret_(body.secret)) return json_({ error: 'unauthorised' });
+  if (body.type === 'contact') return handleContact_(body);
 
   var folder = getFolder_();
   var photoUrls = (body.photos || []).slice(0, 3).map(function (p, i) {
@@ -86,7 +98,54 @@ function doPost(e) {
   return json_({ ok: true });
 }
 
+/** A "Contact us" message: email it to the shop and log it. */
+function handleContact_(body) {
+  var name    = String(body.name || '').slice(0, 60);
+  var email   = String(body.email || '').slice(0, 120);
+  var message = String(body.message || '').slice(0, 2000);
+  var page    = String(body.page || '').slice(0, 100);
+
+  MailApp.sendEmail({
+    to: CONTACT_TO,
+    replyTo: email,
+    name: 'Website: ' + name,
+    subject: 'New message from ' + name + ' (website)',
+    body: message + '\n\n' +
+      '———\n' +
+      'From: ' + name + ' <' + email + '>\n' +
+      (page ? 'Page: ' + page + '\n' : '') +
+      'Press Reply to answer ' + name + ' directly.'
+  });
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = getMessagesSheet_();
+    var row = nextEmptyRow_(sheet);
+    sheet.getRange(row, 1, 1, MESSAGES_HEADERS.length).setValues([[
+      new Date(), safe_(name), safe_(email), safe_(message), safe_(page), false
+    ]]);
+    sheet.getRange(row, MESSAGES_HEADERS.length).insertCheckboxes();
+  } finally {
+    lock.releaseLock();
+  }
+  return json_({ ok: true });
+}
+
 // ─── Helpers ────────────────────────────────────────────────────────────────
+
+function getMessagesSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(MESSAGES_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(MESSAGES_SHEET);
+    sheet.appendRow(MESSAGES_HEADERS);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, MESSAGES_HEADERS.length).setFontWeight('bold').setBackground('#FBEAE6');
+    sheet.setColumnWidth(4, 400);
+  }
+  return sheet;
+}
 
 function getSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
