@@ -78,3 +78,16 @@ A review only appears on the website after you tick **Approved** in the sheet.
 
 If you ever change the script, use **Deploy → Manage deployments → Edit → New version**
 so the URL stays the same.
+
+## "Contact us" chat
+The floating **Contact us** button asks for the customer's name and email, then their
+message. It's sent through `api/contact.js` to the same Google Apps Script as reviews,
+which:
+- emails it to `CONTACT_TO` in `Reviews.gs` (bestpathonly@gmail.com), with Reply-To set to
+  the customer, so **pressing Reply in Gmail answers them directly**;
+- logs it in the sheet's **Messages** tab (tick **Replied** to keep track).
+
+It uses the same `REVIEWS_SCRIPT_URL` and `REVIEWS_SECRET`, so there's nothing new to add
+in Vercel. After updating the script, run **setup** once more so Google asks for
+permission to send email, then **Deploy → Manage deployments → Edit → New version**.
+Gmail allows the script about 100 emails a day.
