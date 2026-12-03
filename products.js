@@ -113,8 +113,11 @@ MAHF_ROOT.MAHF_PRODUCTS = [
     colour: '#fbeae6',
     accentColour: '#e891a1',
     badge: null,
-    image: 'images/keychainset/thumbnail.jpeg',
+    image: 'images/keychainset/full-set.jpeg',
+    // Open on the full-set photo; picking an option still shows that keychain.
+    keepMainPhoto: true,
     thumbImages: [
+      'images/keychainset/full-set.jpeg',
       'images/keychainset/thumbnail.jpeg',
       'images/keychainset/subhanallah.jpeg',
       'images/keychainset/bismika-amutu.jpeg',

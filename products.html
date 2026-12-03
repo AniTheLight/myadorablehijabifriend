@@ -290,6 +290,7 @@
   <script src="products.js"></script>
   <script src="basket.js"></script>
   <script src="nav.js"></script>
+  <script src="contact.js"></script>
 
   <script>
     // Real reviews are loaded from /api/reviews (Google Sheet) after the page renders.
@@ -354,7 +355,9 @@
       return html;
     }
 
-    function selectVariation(varId) {
+    // keepPhotos: on first load, products marked keepMainPhoto keep their own
+    // main photo and gallery instead of the first option's.
+    function selectVariation(varId, keepPhotos) {
       var product = MAHF_PRODUCT_MAP[currentProduct.id];
       if (!product || !product.variations) return;
       var variation = null;
@@ -367,17 +370,19 @@
       var activeBtn = document.getElementById('var-btn-' + varId);
       if (activeBtn) activeBtn.classList.add('active');
 
-      var mainImg = document.getElementById('mainImg');
-      if (mainImg) mainImg.innerHTML = '<img src="' + variation.image + '" alt="' + variation.label + '">';
+      if (!keepPhotos) {
+        var mainImg = document.getElementById('mainImg');
+        if (mainImg) mainImg.innerHTML = '<img src="' + variation.image + '" alt="' + variation.label + '">';
 
-      var row = document.getElementById('thumbRow');
-      if (row) row.innerHTML = thumbRowHTML(variation.thumbImages);
+        var row = document.getElementById('thumbRow');
+        if (row) row.innerHTML = thumbRowHTML(variation.thumbImages);
+        currentProduct.thumbImages = (variation.thumbImages || []).filter(Boolean);
+      }
 
       // The basket gets this option's own id, name and price.
       currentProduct.itemId      = variation.id;
       currentProduct.price       = variation.price;
       currentProduct.image       = variation.image;
-      currentProduct.thumbImages = (variation.thumbImages || []).filter(Boolean);
       currentProduct.variantLabel = variation.label;
 
       var priceEl = document.querySelector('.product-price');
@@ -503,7 +508,7 @@
         footerHTML();
 
       if (product.variations && product.variations.length > 0) {
-        selectVariation(product.variations[0].id);
+        selectVariation(product.variations[0].id, !!product.keepMainPhoto);
       }
     }
 
